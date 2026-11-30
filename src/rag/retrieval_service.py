@@ -117,14 +117,14 @@ class RetrievalService:
 
     def rerank(self, query, results):
         query_words = set(
-            re.findall(r"\b\w+b", query.lower())
+            re.findall(r"\b\w+\b", query.lower())
         )
 
         reranked_results = []
 
         for result in results:
             searchable_text = (
-                result["metada"].get("heading", "")
+                result["metadata"].get("heading", "")
                 + " "
                 + result["metadata"].get("title", "")
                 + " "
@@ -147,7 +147,7 @@ class RetrievalService:
             reranked_result["matched_terms"] = sorted(overlap)
 
             reranked_results.append(reranked_result)
-
+    
         return sorted(
             reranked_results,
             key=lambda result: (
@@ -312,9 +312,18 @@ def main():
         "results": results,
     }
 
+    if arguments.rerank:
+        evidence_filename = (
+            "retrieval_reranked_results.json"
+        )
+    else:
+        evidence_filename = (
+            "retrieval_filtered_results.json"
+        )
+    
     evidence_path = (
         service.project_root
-        / "retrieval_filtered_results.json"
+        / evidence_filename
     )
 
     with evidence_path.open(

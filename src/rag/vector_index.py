@@ -44,7 +44,7 @@ def build_metdata(record):
     for field in approved_fields:
         value = record.get(field)
 
-        #no null in chroma metada
+        #no null in chroma metadata
         if value is not None:
             metadata[field] = value
 
