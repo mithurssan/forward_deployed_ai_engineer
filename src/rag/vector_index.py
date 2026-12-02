@@ -17,7 +17,7 @@ def load_jsonl(path):
 
     return records
 
-def build_metdata(record):
+def build_metadata(record):
     #metadata for filtering and traceability
 
     approved_fields = [
@@ -123,7 +123,7 @@ def create_vector_index(rebuild=False):
         ]
 
         metadatas = [
-            build_metdata(record)
+            build_metadata(record)
             for record in batch
         ]
 

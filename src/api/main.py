@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from src.api.routers.health import router as health_router
 from src.api.routers.customers import router as customers_router
 from src.api.routers.complaints import router as complaints_router
+from src.api.routers.complaint_agent_router import router as complaint_agent_router
 
 from src.api.error_handlers import (
     domain_error_handler,
@@ -63,3 +64,4 @@ app.add_exception_handler(
 app.include_router(health_router)
 app.include_router(customers_router)
 app.include_router(complaints_router)
+app.include_router(complaint_agent_router)
