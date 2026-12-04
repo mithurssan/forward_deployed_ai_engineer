@@ -1,51 +1,47 @@
-from sqlalchemy.orm import Session
+from datetime import datetime
+
 from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from src.app.models.complaint_status_history import ComplaintStatusHistory
 
+
 class HistoryRepository:
+
     def __init__(self, session: Session):
         self.session = session
 
-    def get_for_complaint(self, complaint_id):
+    def get_for_complaint(self, complaint_id: str):
         statement = (
             select(ComplaintStatusHistory)
-            .where(
-                ComplaintStatusHistory.complaint_id == complaint_id
-            )
+            .where(ComplaintStatusHistory.complaint_id == complaint_id)
             .order_by(
                 ComplaintStatusHistory.changed_at,
-                ComplaintStatusHistory.history_id
+                ComplaintStatusHistory.history_id,
             )
         )
 
         return list(self.session.scalars(statement).all())
-    
-    def next_id(self):
-        statement = (
-            select(ComplaintStatusHistory.history_id)
-            .order_by(ComplaintStatusHistory.history_id.desc())
-            .limit(1)
-        )
 
-        highest_id = self.session.scalar(statement)
-
-        if highest_id is None:
-            return "H00001"
-        
-        number = int(highest_id[1:]) + 1
-
-        return f"H{number:05d}"
-    
-    def add(self, complaint_id, old_status, new_status, changed_at, changed_by_role,):
+    def add(
+        self,
+        complaint_id: str,
+        old_status: str | None,
+        new_status: str,
+        changed_at: datetime,
+        changed_by: str,
+        comments: str | None = None,
+    ):
         history = ComplaintStatusHistory(
-            history_id=self.next_id(),
             complaint_id=complaint_id,
             old_status=old_status,
             new_status=new_status,
+            changed_by=changed_by,
             changed_at=changed_at,
-            changed_by_role=changed_by_role,
+            comments=comments,
         )
 
         self.session.add(history)
+        self.session.flush()
 
         return history.history_id

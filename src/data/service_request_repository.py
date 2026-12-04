@@ -1,25 +1,22 @@
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from src.app.models.service_request import ServiceRequest
 
+
 class ServiceRequestRepository:
-    def __init__(self,session):
+
+    def __init__(self, session: Session):
         self.session = session
 
-    def get_for_complaint(self, complaint_id):
+    def get_for_customer_and_account(self, customer_id: str, account_id: str):
         statement = (
-            select (
-                ServiceRequest.request_id,
-                ServiceRequest.request_type,
-                ServiceRequest.status,
-                ServiceRequest.created_date,
+            select(ServiceRequest)
+            .where(
+                ServiceRequest.customer_id == customer_id,
+                ServiceRequest.account_id == account_id,
             )
-            .where(ServiceRequest.complaint_id == complaint_id)
-            .order_by(
-                ServiceRequest.created_date,
-                ServiceRequest.request_id,
-            )
+            .order_by(ServiceRequest.created_at, ServiceRequest.request_id)
         )
 
-        return self.session.execute(statement).all()
-      
+        return list(self.session.scalars(statement).all())

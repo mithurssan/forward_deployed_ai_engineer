@@ -17,7 +17,6 @@ from src.domain.errors import (
     InvalidTransition,
 )
 
-
 mcp = FastMCP(
     "Complaint Management",
     host="127.0.0.1",
@@ -25,7 +24,6 @@ mcp = FastMCP(
     json_response=True,
     stateless_http=True,
 )
-
 
 COMPLAINT_ERRORS = (
     AccountNotFound,
@@ -35,7 +33,6 @@ COMPLAINT_ERRORS = (
     ForbiddenRole,
     InvalidTransition,
 )
-
 
 def success(data: Any) -> dict[str, Any]:
     return {
@@ -74,13 +71,19 @@ def get_complaint(
 
 @mcp.tool()
 def get_customer_complaint_history(
-    customer_id: int,
+    customer_id: str,
 ) -> dict[str, Any]:
     """
-    Retrieve all complaints associated with a customer.
+    Create a new complaint.
 
-    Use when the user asks for a customer's complaint history,
-    previous complaints or complaints belonging to a customer.
+    customer_id must use the CUSxxx format, such as CUS001.
+
+    Use only when the user explicitly asks to raise, create,
+    submit, register or log a complaint.
+
+    Required information:
+    customer ID, account ID, category, channel, priority
+    and complaint text.
     """
     service = get_complaint_service()
 
@@ -97,7 +100,7 @@ def get_customer_complaint_history(
 
 @mcp.tool()
 def create_complaint(
-    customer_id: int,
+    customer_id: str,
     account_id: str,
     category: str,
     channel: str,

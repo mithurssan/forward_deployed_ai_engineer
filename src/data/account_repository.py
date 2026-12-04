@@ -1,6 +1,8 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from src.app.models.account import Account
+
 
 class AccountRepository:
 
@@ -8,17 +10,9 @@ class AccountRepository:
         self.session = session
 
     def get_by_id(self, account_id: str):
-        return self.session.get(
-            Account,
-            account_id
-        )
+        return self.session.get(Account, account_id)
 
-    def get_for_customer(self, customer_id: int):
+    def get_for_customer(self, customer_id: str):
+        statement = select(Account).where(Account.customer_id == customer_id)
 
-        statement = select(Account).where(
-            Account.customer_id == customer_id
-        )
-
-        return list(
-            self.session.scalars(statement).all()
-        )
+        return list(self.session.scalars(statement).all())
