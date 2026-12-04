@@ -1,7 +1,8 @@
-from langchain.agents import create_agent
+import sys, os
+from pathlib import Path
 
-from src.agents.complaint_tools import build_complaint_tools
-from src.services.complaint_service import ComplaintService
+from langchain.agents import create_agent
+from langchain_mcp_adapters.client import (MultiServerMCPClient)
 
 SYSTEM_PROMPT = """
 You are a complaints-management agent.
@@ -61,12 +62,31 @@ complaint ID, target status, reason and role.
 - Ask the user for the missing information.
 """
 
-def build_complaint_agent(
+MCP_SERVER_URL = os.getenv(
+    "COMPLAINT_MCP_URL",
+    "http://127.0.0.1:8001/mcp",
+)
+
+
+mcp_client: MultiServerMCPClient | None = None
+
+
+async def build_complaint_agent(
     model,
-    service: ComplaintService,
     checkpointer,
 ):
-    tools = build_complaint_tools(service)
+    global mcp_client
+
+    mcp_client = MultiServerMCPClient(
+        {
+            "complaints": {
+                "url": MCP_SERVER_URL,
+                "transport": "streamable_http",
+            }
+        }
+    )
+
+    tools = await mcp_client.get_tools()
 
     return create_agent(
         model=model,

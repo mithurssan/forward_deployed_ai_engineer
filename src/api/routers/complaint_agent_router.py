@@ -1,49 +1,53 @@
+# src/api/complaint_agent_router.py
+
 import json
+
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, HTTPException
 from langchain_core.messages import ToolMessage
 from pydantic import BaseModel, Field
-from src.agents.checkpointer import complaint_checkpointer
 
-from src.agents.complaint_agent import build_complaint_agent
-from src.dependencies import (
-    get_chat_model,
-    get_complaint_service,
+from src.agents.complaint_agent_runtime import (
+    get_initialized_complaint_agent,
 )
-from src.services.complaint_service import ComplaintService
+
 
 router = APIRouter()
+
 
 class ComplaintAgentRequest(BaseModel):
     message: str = Field(min_length=1)
     thread_id: UUID
 
+
 class ComplaintAgentResponse(BaseModel):
     message: str
     data: dict[str, Any] | list[Any] | None = None
+
 
 def extract_text(content: Any) -> str:
     if isinstance(content, str):
         return content
 
     if isinstance(content, list):
-        text_parts = []
+        text_parts: list[str] = []
 
         for block in content:
-            if (
-                isinstance(block, dict)
-                and block.get("type") == "text"
-            ):
-                text = block.get("text")
+            if isinstance(block, str):
+                text_parts.append(block)
 
-                if text:
-                    text_parts.append(text)
+            elif (
+                isinstance(block, dict)
+                and isinstance(block.get("text"), str)
+            ):
+                text_parts.append(block["text"])
 
         return "\n".join(text_parts)
 
     return str(content)
+
 
 def extract_tool_data(
     messages: list[Any],
@@ -59,7 +63,15 @@ def extract_tool_data(
 
         if isinstance(content, str):
             try:
-                return json.loads(content)
+                parsed_content = json.loads(content)
+
+                if isinstance(parsed_content, (dict, list)):
+                    return parsed_content
+
+                return {
+                    "result": parsed_content,
+                }
+
             except json.JSONDecodeError:
                 return {
                     "result": content,
@@ -67,36 +79,46 @@ def extract_tool_data(
 
     return None
 
+
 @router.post(
     "/complaints/agent",
     response_model=ComplaintAgentResponse,
 )
-def ask_complaint_agent(
+async def ask_complaint_agent(
     request: ComplaintAgentRequest,
-    service: ComplaintService = Depends(get_complaint_service),
-    model=Depends(get_chat_model),
 ):
-    agent = build_complaint_agent(
-        model=model,
-        service=service,
-        checkpointer=complaint_checkpointer,
-    )
+    try:
+        agent = get_initialized_complaint_agent()
 
-    result = agent.invoke({
-        "messages": [
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=str(exc),
+        ) from exc
+
+    try:
+        result = await agent.ainvoke(
             {
-                "role": "user",
-                "content": request.message,
-            }
-        ]
-    },
-    config = {
-        "configurable": {
-            "thread_id": str(request.thread_id),
-        }
-    },
-    )
-    
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": request.message,
+                    }
+                ]
+            },
+            config={
+                "configurable": {
+                    "thread_id": str(request.thread_id),
+                }
+            },
+        )
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Complaint agent request failed.",
+        ) from exc
+
     messages = result["messages"]
     final_message = messages[-1]
 

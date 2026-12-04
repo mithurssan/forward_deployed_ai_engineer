@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.api.routers.health import router as health_router
@@ -25,15 +26,26 @@ from src.data.database_manager import DatabaseManager
 from src.app.models.base import Base
 import logging
 
+
+from src.agents.complaint_agent_runtime import (
+    initialize_complaint_agent,
+)
+
 logging.basicConfig(level=logging.INFO)
 
 db = DatabaseManager()
 
-Base.metadata.create_all(bind=db.engine)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=db.engine)
 
+    await initialize_complaint_agent()
+
+    yield
 
 app = FastAPI(
     title="Complaints API",
+    lifespan=lifespan,
 )
 
 
