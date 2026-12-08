@@ -1,5 +1,3 @@
-# src/api/complaint_agent_router.py
-
 import json
 
 from typing import Any

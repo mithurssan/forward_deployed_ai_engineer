@@ -5,7 +5,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 from src.data.database_manager import DatabaseManager
 from src.services.complaint_service import ComplaintService
-from src.services.retrieval_service import RetrievalService
+from src.rag.retrieval_service import RetrievalService
 
 load_dotenv()
 
