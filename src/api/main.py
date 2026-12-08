@@ -6,6 +6,7 @@ from src.api.routers.customers import router as customers_router
 from src.api.routers.complaints import router as complaints_router
 from src.api.routers.complaint_agent_router import router as complaint_agent_router
 from src.api.routers.policy_agent_router import router as policy_agent_router
+from src.api.routers.investigation_agent_router import router as investigation_agent_router
 
 from src.api.error_handlers import (
     domain_error_handler,
@@ -34,6 +35,10 @@ from src.agents.complaint_agent_runtime import (
 from src.agents.policy_agent_runtime import (
     initialize_policy_agent,
 )
+from src.agents.investigation_agent_runtime import (
+    initialize_investigation_agent,
+)
+
 
 logging.basicConfig(level=logging.INFO)
 
@@ -45,6 +50,7 @@ async def lifespan(app: FastAPI):
 
     await initialize_complaint_agent()
     await initialize_policy_agent()
+    await initialize_investigation_agent()
 
     yield
 
@@ -83,3 +89,4 @@ app.include_router(customers_router)
 app.include_router(complaints_router)
 app.include_router(complaint_agent_router)
 app.include_router(policy_agent_router)
+app.include_router(investigation_agent_router)
