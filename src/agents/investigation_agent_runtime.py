@@ -29,15 +29,17 @@ async def initialize_investigation_agent() -> None:
         model=model,
         checkpointer=investigation_checkpointer,
     )
+
     investigation_formatter = InvestigationFormatter(
-        model=model
+        model=model,
     )
+
     reviewer_agent = ReviewerAgent(
-        model=model
+        model=model,
     )
 
 
-def get_initialized_investigation_agent():
+def get_initialized_investigation_agent() -> Any:
     if investigation_agent is None:
         raise RuntimeError(
             "Investigation agent has not been initialized."
@@ -45,7 +47,9 @@ def get_initialized_investigation_agent():
 
     return investigation_agent
 
-def get_initialized_investigation_formatter():
+
+def get_initialized_investigation_formatter(
+) -> InvestigationFormatter:
     if investigation_formatter is None:
         raise RuntimeError(
             "Investigation formatter has not been initialized."
@@ -53,7 +57,8 @@ def get_initialized_investigation_formatter():
 
     return investigation_formatter
 
-def get_initialized_reviewer_agent():
+
+def get_initialized_reviewer_agent() -> ReviewerAgent:
     if reviewer_agent is None:
         raise RuntimeError(
             "Reviewer agent has not been initialized."

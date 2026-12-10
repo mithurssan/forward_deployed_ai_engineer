@@ -2,11 +2,12 @@ from decimal import Decimal
 from enum import Enum
 
 class ComplaintStatus(str, Enum):
-    OPEN = "Open"
-    IN_REVIEW = "In Review"
-    PENDING_APPROVAL = "Pending Approval"
+    OPEN = "OPEN"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    IN_PROGRESS = "IN_PROGRESS"
+    PENDING = "PENDING"
     ESCALATED = "Escalated"
-    CLOSED = "Closed"
+    CLOSED = "CLOSED"
 
 class Category(str, Enum):
     FEES = "Fees"
@@ -32,23 +33,28 @@ class Role(str, Enum):
     SUPERVISOR = "Supervisor"
 
 ALLOWED_TRANSITIONS = {
-    (ComplaintStatus.OPEN, ComplaintStatus.IN_REVIEW): {
+    (ComplaintStatus.OPEN, ComplaintStatus.UNDER_REVIEW): {
         Role.ANALYST,
         Role.SUPERVISOR,
     },
 
-    (ComplaintStatus.IN_REVIEW, ComplaintStatus.ESCALATED): {
+    (ComplaintStatus.UNDER_REVIEW, ComplaintStatus.ESCALATED): {
         Role.ANALYST,
         Role.SUPERVISOR,
     },
 
-    (ComplaintStatus.ESCALATED, ComplaintStatus.IN_REVIEW): {
+    (ComplaintStatus.UNDER_REVIEW, ComplaintStatus.IN_PROGRESS): {
+        Role.SUPERVISOR,
+    },
+
+    (ComplaintStatus.ESCALATED, ComplaintStatus.UNDER_REVIEW): {
         Role.SUPERVISOR,
     },
 }
 
 CLOSABLE = {
-    ComplaintStatus.IN_REVIEW,
+    ComplaintStatus.IN_PROGRESS,
+    ComplaintStatus.UNDER_REVIEW,
     ComplaintStatus.ESCALATED,
 }
 
