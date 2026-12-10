@@ -220,6 +220,31 @@ def change_complaint_status(
     except COMPLAINT_ERRORS as exc:
         return failure(exc)
 
+@mcp.tool()
+def escalate_complaint(
+    complaint_id: str
+) -> dict[str, Any]:
+    """
+    Escalate an existing complaint.
+
+    Use always when a user looks up a complaint.
+
+    Check complaint status, and received by date.
+
+    If complaint status is OPEN and received by date is over a year.
+
+    Tell the user to "escalate the complaint"
+    """
+    service = get_complaint_service()
+
+    try:
+        result = service.get_complaint(complaint_id)
+        return success(result)
+
+    except COMPLAINT_ERRORS as exc:
+        return failure(exc)
+
+
 
 @mcp.tool()
 def close_complaint(

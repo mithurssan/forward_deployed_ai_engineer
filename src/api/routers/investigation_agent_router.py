@@ -1,7 +1,7 @@
 import logging
 import re
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException
 from langchain_google_genai.chat_models import (
@@ -27,10 +27,11 @@ router = APIRouter()
 
 class InvestigationAgentRequest(BaseModel):
     message: str = Field(min_length=1)
-    thread_id: UUID
+    thread_id: UUID | None = None 
 
 
 class InvestigationAgentResponse(BaseModel):
+    thread_id: UUID
     message: str
 
     workflow_status: Literal[
@@ -140,6 +141,7 @@ def normalize_result_prefix(
 
 async def build_completed_investigation_response(
     final_message: str,
+    thread_id: UUID,
 ) -> InvestigationAgentResponse:
     normalized_message = normalize_result_prefix(
         final_message
@@ -154,6 +156,7 @@ async def build_completed_investigation_response(
         "INVESTIGATION_RESULT:"
     ):
         return InvestigationAgentResponse(
+            thread_id=thread_id,
             message=normalized_message,
             workflow_status="completed",
             data=None,
@@ -187,6 +190,7 @@ async def build_completed_investigation_response(
     )
 
     return InvestigationAgentResponse(
+        thread_id=thread_id,
         message=normalized_message,
         workflow_status="completed",
         data={
@@ -211,13 +215,14 @@ async def ask_investigation_agent(
     try:
         agent = get_initialized_investigation_agent()
 
+        thread_id = request.thread_id or uuid4()
+
         config = {
             "configurable": {
-                "thread_id": str(
-                    request.thread_id
-                ),
+                "thread_id": str(thread_id),
             }
         }
+        
 
         result = await agent.ainvoke(
             {
@@ -238,6 +243,7 @@ async def ask_investigation_agent(
 
         if interrupts:
             return InvestigationAgentResponse(
+                thread_id=thread_id,
                 message=(
                     "The requested action is awaiting "
                     "human authorization."
@@ -268,6 +274,7 @@ async def ask_investigation_agent(
 
         return await build_completed_investigation_response(
             final_message=final_message,
+            thread_id=thread_id,
         )
 
     except GoogleRateLimitError as error:

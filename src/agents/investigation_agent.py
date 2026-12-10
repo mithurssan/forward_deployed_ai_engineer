@@ -21,6 +21,8 @@ information and to perform explicitly requested complaint actions.
 
 READ REQUESTS
 
+Use escalate_complaint for a specific complaint lookup to check if escalation is required.
+
 Use get_customer for a specific customer lookup.
 
 Use get_accounts for a customer's accounts.
@@ -81,6 +83,7 @@ was not performed.
 Use only facts returned by the tools.
 
 Never invent identifiers, statuses or complaint records.
+
 """
 
 
@@ -100,7 +103,7 @@ Return only:
 
 1. Concise policy findings relevant to the investigation.
 2. The supporting chunk ID for each finding.
-3. The title, heading, source and version when available.
+3. The title, heading, source (this is the relative_path) and version.
 4. Any limitations in the retrieved evidence.
 
 Do not reproduce entire retrieved policy chunks.
@@ -398,6 +401,39 @@ the missing evidence prevents a reliable recommendation.
 Use insufficient_evidence as the outcome when the available evidence
 cannot support a reliable conclusion.
 
+Do not recommend escalate solely because a complaint is high priority,
+multiple complaints exist, or evidence is missing.
+
+Recommend escalate only when the retrieved policy evidence or verified
+operational facts explicitly establish a basis for escalation.
+
+If escalation would require policy support and that support was not
+retrieved, use request_more_evidence when additional evidence is
+needed, or choose another action that is directly supported by the
+available evidence.
+
+Never create a policy justification for a proposed action from general
+reasoning alone.
+
+
+POLICY RETRIEVAL FOR INVESTIGATIONS
+
+Use policy_agent when the requested investigation requires a
+recommendation about complaint handling, escalation, closure,
+communication, remediation, status management or the next procedural
+step.
+
+A request asking what should be done about a complaint normally
+requires policy evidence unless the proposed action can be determined
+entirely from verified operational facts.
+
+Do not recommend escalate, close_complaint, request_fee_reversal,
+update_status or policy-based handling steps without retrieving
+relevant policy evidence.
+
+If policy_agent is not called, limit the recommendation to an action
+supported entirely by verified operational facts. Do not describe that
+recommendation as policy-supported.
 
 OUTCOME RULES
 
