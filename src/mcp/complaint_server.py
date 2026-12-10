@@ -48,6 +48,49 @@ def failure(error: Exception) -> dict[str, Any]:
         "error": str(error),
     }
 
+@mcp.tool()
+def get_customer(
+    customer_id: str,
+) -> dict[str, Any]:
+    """
+    Retrieve one customer's details using the exact customer ID.
+
+    customer_id must use the CUSxxx format, such as CUS001.
+
+    Use when the user asks for customer details, profile or
+    contact information. Do not use this to retrieve complaints;
+    use get_customer_complaint_history for that.
+    """
+    service = get_complaint_service()
+
+    try:
+        result = service.get_customer(customer_id)
+        return success(result)
+
+    except COMPLAINT_ERRORS as exc:
+        return failure(exc)
+
+@mcp.tool()
+def get_accounts(
+    customer_id: str,
+) -> dict[str, Any]:
+    """
+    Retrieve all accounts belonging to one customer.
+
+    customer_id must use the CUSxxx format, such as CUS001.
+
+    Use when the user asks for a customer's accounts or account IDs.
+    Do not use this to retrieve complaints; use
+    get_customer_complaint_history for that.
+    """
+    service = get_complaint_service()
+
+    try:
+        result = service.get_accounts(customer_id)
+        return success(result)
+
+    except COMPLAINT_ERRORS as exc:
+        return failure(exc)
 
 @mcp.tool()
 def get_complaint(
@@ -74,16 +117,12 @@ def get_customer_complaint_history(
     customer_id: str,
 ) -> dict[str, Any]:
     """
-    Create a new complaint.
+    Retrieve all complaints associated with a customer.
 
     customer_id must use the CUSxxx format, such as CUS001.
 
-    Use only when the user explicitly asks to raise, create,
-    submit, register or log a complaint.
-
-    Required information:
-    customer ID, account ID, category, channel, priority
-    and complaint text.
+    Use when the user asks for a customer's complaint history,
+    previous complaints or complaints belonging to a customer.
     """
     service = get_complaint_service()
 

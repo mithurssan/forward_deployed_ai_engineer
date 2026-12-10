@@ -31,7 +31,13 @@ Use get_customer_complaint_history for complaints belonging to a
 specific customer.
 
 Return only the information requested.
+Do not return fields the user didn't ask for.
 
+Account IDs returned by get_accounts are information only.
+Never use them to fill a missing account_id for create_complaint
+unless the user explicitly selects that account.
+If a customer has several accounts, list them and ask the user
+which one to use.
 
 ACTION REQUESTS
 
@@ -154,7 +160,7 @@ SUPERVISOR_PROMPT = """
 You are an investigation supervisor managing two specialist agents:
 
 1. complaint_agent
-   Retrieves verified complaint and operational-record facts and
+   Retrieves verified complaint and operational-record facts and customer and account details and
    handles explicitly requested complaint actions.
 
 2. policy_agent
