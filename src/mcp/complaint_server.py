@@ -4,6 +4,8 @@ from typing import Any
 from fastapi.encoders import jsonable_encoder
 from mcp.server.fastmcp import FastMCP
 from dotenv import load_dotenv
+from datetime import date, datetime, timezone
+from dateutil.relativedelta import relativedelta
 
 load_dotenv()
 
@@ -221,29 +223,46 @@ def change_complaint_status(
         return failure(exc)
 
 @mcp.tool()
-def escalate_complaint(
-    complaint_id: str
+def check_complaint_escalation(
+    complaint_id: str,
 ) -> dict[str, Any]:
     """
-    Escalate an existing complaint.
+    Check whether a complaint requires escalation.
 
-    Use always when a user looks up a complaint.
+    Escalation is recommended when:
+    - Status is OPEN.
+    - Received date is more than one year old.
 
-    Check complaint status, and received by date.
-
-    If complaint status is OPEN and received by date is over a year.
-
-    Tell the user to "escalate the complaint"
+    This tool does not change complaint status.
     """
+
     service = get_complaint_service()
 
     try:
-        result = service.get_complaint(complaint_id)
-        return success(result)
+        complaint = service.get_complaint(complaint_id)
+
+        one_year_ago = (
+            datetime.now(timezone.utc).date()
+            - relativedelta(years=1)
+        )
+
+        should_escalate = (
+            complaint["status"] == "OPEN"
+            and complaint["received_at"].date() < one_year_ago
+        )
+
+        return success({
+            "complaint_id": complaint_id,
+            "escalation_required": should_escalate,
+            "message": (
+                "Escalate this complaint."
+                if should_escalate
+                else "Escalation is not required."
+            ),
+        })
 
     except COMPLAINT_ERRORS as exc:
         return failure(exc)
-
 
 
 @mcp.tool()
