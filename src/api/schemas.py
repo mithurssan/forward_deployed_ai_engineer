@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from typing import Literal
 
 class ComplaintCreate(BaseModel):
     customer_id: str
@@ -32,3 +33,17 @@ class CaseNoteCreated(BaseModel):
     note_id: str
     complaint_id: str
     audit_event_id: str
+
+class ApprovalDecisionRequest(BaseModel):
+
+    decision: Literal[
+        "approve",
+        "reject",
+    ]
+
+    reason: str = Field(
+        min_length=10,
+        max_length=1000,
+    )
+
+    confirmed: bool

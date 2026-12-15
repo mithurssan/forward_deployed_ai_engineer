@@ -3,7 +3,14 @@ import re
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Header
+from src.domain.errors import (
+    InvalidTransition,
+    ForbiddenRole,
+    ComplaintNotFound,
+)
+from src.data.database_manager import DatabaseManager
+from src.services.approval_service import ApprovalService
 from langchain_google_genai.chat_models import (
     GoogleRateLimitError,
 )
@@ -33,14 +40,13 @@ class InvestigationAgentRequest(BaseModel):
 class InvestigationAgentResponse(BaseModel):
     thread_id: UUID
     message: str
-
     workflow_status: Literal[
         "completed",
         "awaiting_human_review",
     ]
-
     data: Any | None = None
     interrupts: list[Any] | None = None
+    approval_request: dict[str, Any] | None = None
 
 
 class HumanReviewRequest(BaseModel):
@@ -211,7 +217,21 @@ async def build_completed_investigation_response(
 )
 async def ask_investigation_agent(
     request: InvestigationAgentRequest,
+    x_actor_id: str = Header(...),
+    x_actor_role: str = Header(...),
+    x_actor_type: str = Header(...),
 ) -> InvestigationAgentResponse:
+
+    if (
+        not x_actor_id.strip()
+        or x_actor_type != "human"
+        or x_actor_role not in {"Analyst", "Supervisor"}
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="FORBIDDEN_ROLE",
+        )
+
     try:
         agent = get_initialized_investigation_agent()
 
@@ -229,7 +249,13 @@ async def ask_investigation_agent(
                 "messages": [
                     {
                         "role": "user",
-                        "content": request.message,
+                        "content": (
+                            f"Requester context:\n"
+                            f"Employee ID: {x_actor_id}\n"
+                            f"Employee role: {x_actor_role}\n\n"
+                            f"User request:\n"
+                            f"{request.message}"
+                        ),
                     }
                 ]
             },
@@ -242,20 +268,35 @@ async def ask_investigation_agent(
         )
 
         if interrupts:
+
+            interrupt_values = [
+                interrupt.value
+                for interrupt in interrupts
+            ]
+
+            approval_service = ApprovalService(
+                DatabaseManager()
+            )
+
+            approval_request = (
+                approval_service.create_request_from_interrupt(
+                    thread_id=str(thread_id),
+                    interrupts=interrupt_values,
+                    actor_id=x_actor_id,
+                    actor_role=x_actor_role,
+                )
+            )
+
             return InvestigationAgentResponse(
                 thread_id=thread_id,
                 message=(
                     "The requested action is awaiting "
                     "human authorization."
                 ),
-                workflow_status=(
-                    "awaiting_human_review"
-                ),
+                workflow_status="awaiting_human_review",
                 data=None,
-                interrupts=[
-                    interrupt.value
-                    for interrupt in interrupts
-                ],
+                interrupts=interrupt_values,
+                approval_request=approval_request,
             )
 
         messages = result.get(
@@ -276,6 +317,25 @@ async def ask_investigation_agent(
             final_message=final_message,
             thread_id=thread_id,
         )
+
+    except ValueError as error:
+
+        if str(error) == "PENDING_APPROVAL_EXISTS":
+            raise HTTPException(
+                status_code=409,
+                detail="PENDING_APPROVAL_EXISTS",
+            ) from error
+
+        if str(error) == "FORBIDDEN_ROLE":
+            raise HTTPException(
+                status_code=403,
+                detail="FORBIDDEN_ROLE",
+            ) from error
+
+        raise HTTPException(
+            status_code=422,
+            detail=str(error),
+        ) from error
 
     except GoogleRateLimitError as error:
         logger.exception(
@@ -300,6 +360,12 @@ async def ask_investigation_agent(
             detail=str(error),
         ) from error
 
+    except HTTPException:
+        raise
+    
+    except (InvalidTransition, ForbiddenRole, ComplaintNotFound):
+        raise
+
     except Exception as error:
         logger.exception(
             "Failed to process investigation request."
@@ -314,10 +380,10 @@ async def ask_investigation_agent(
         ) from error
 
 
-@router.post(
-    "/investigations/review",
-    response_model=HumanReviewResponse,
-)
+#@router.post(
+#    "/investigations/review",
+#    response_model=HumanReviewResponse,
+#)
 async def resume_human_review(
     request: HumanReviewRequest,
 ) -> HumanReviewResponse:
@@ -452,3 +518,28 @@ async def resume_human_review(
         },
         interrupts=None,
     )
+
+async def verify_pending_workflow(thread_id: str):
+
+    agent = get_initialized_investigation_agent()
+
+    config = {
+        "configurable": {
+            "thread_id": thread_id,
+        },
+        "recursion_limit": 15,
+    }
+
+    snapshot = await agent.aget_state(config)
+
+    if not snapshot.values:
+        raise ValueError("WORKFLOW_NOT_FOUND")
+
+    if not snapshot.interrupts:
+        raise ValueError("WORKFLOW_NOT_INTERRUPTED")
+
+    return {
+        "agent": agent,
+        "config": config,
+        "snapshot": snapshot,
+    }

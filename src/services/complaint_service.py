@@ -445,7 +445,7 @@ class ComplaintService:
                 old_status=current_status,
                 new_status=target_status,
                 changed_at=changed_at,
-                changed_by=role,
+                changed_by=actor_id,
                 comments=reason,
             )
 
@@ -512,7 +512,7 @@ class ComplaintService:
                 old_status=current_status,
                 new_status=closed_status,
                 changed_at=changed_at,
-                changed_by=Role.SUPERVISOR.value,
+                changed_by=actor_id,
                 comments="Complaint closed.",
             )
 

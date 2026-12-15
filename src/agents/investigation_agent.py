@@ -108,7 +108,20 @@ Do not request human approval for an invalid transition.
 Do not request human approval for a role that is not authorized
 to perform the transition.
 
-Do not invent or assume the requester role.
+REQUESTER IDENTITY
+
+The backend supplies the selected employee ID and role
+in the requester context accompanying the user request.
+
+Use that role when calling
+validate_complaint_status_change.
+
+Use the supplied employee ID as actor_id when calling
+change_complaint_status.
+
+Do not invent or change the supplied employee identity.
+
+If the requester context is missing, ask for clarification.
 
 """
 
