@@ -180,6 +180,39 @@ def create_complaint(
     except COMPLAINT_ERRORS as exc:
         return failure(exc)
 
+@mcp.tool()
+def validate_complaint_status_change(
+    complaint_id: str,
+    target_status: str,
+    role: str,
+) -> dict[str, Any]:
+    """
+    Validate a proposed complaint status change.
+
+    Use this tool before requesting human approval for
+    change_complaint_status.
+
+    Checks:
+    - Complaint exists.
+    - Current status permits the target status.
+    - Role is authorised for the transition.
+
+    This tool does not update the complaint.
+    """
+
+    service = get_complaint_service()
+
+    try:
+        result = service.validate_status_change(
+            complaint_id=complaint_id,
+            target_status=target_status,
+            role=role,
+        )
+
+        return success(result)
+
+    except COMPLAINT_ERRORS as exc:
+        return failure(exc)
 
 @mcp.tool()
 def change_complaint_status(

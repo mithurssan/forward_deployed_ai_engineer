@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 class ComplaintCreate(BaseModel):
     customer_id: str
@@ -22,3 +22,13 @@ class ErrorResponse(BaseModel):
     message: str
     correlation_id: str
 
+class CaseNoteCreate(BaseModel):
+    note_text: str = Field(min_length=10)
+    evidence_references: list[str] = Field(
+        default_factory=list
+    )
+
+class CaseNoteCreated(BaseModel):
+    note_id: str
+    complaint_id: str
+    audit_event_id: str

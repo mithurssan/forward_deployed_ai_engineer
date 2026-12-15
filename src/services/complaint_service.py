@@ -1,8 +1,15 @@
 """Complaint service: business rules for complaints."""
-
+import json
+from uuid import uuid4
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
+
+from src.app.models.case_note import CaseNote
+from src.app.models.audit_log import AuditLog
+
+from src.data.case_note_repository import CaseNoteRepository
+from src.data.audit_log_repository import AuditLogRepository
 
 from src.app.models.complaint import Complaint
 from src.data.account_repository import AccountRepository
@@ -18,6 +25,7 @@ from src.domain.errors import (
     ForbiddenRole,
     InvalidTransition,
 )
+
 from src.domain.models import (
     CLOSABLE,
     ComplaintStatus,
@@ -34,6 +42,8 @@ class Repositories:
     complaints: object
     history: object
     requests: object
+    notes: object
+    audit: object
 
 
 def make_repositories(session):
@@ -43,6 +53,8 @@ def make_repositories(session):
         ComplaintRepository(session),
         HistoryRepository(session),
         ServiceRequestRepository(session),
+        CaseNoteRepository(session),
+        AuditLogRepository(session),
     )
 
 
@@ -61,6 +73,43 @@ class ComplaintService:
         self.db = db
         self.repository_factory = repository_factory
         self.today = today
+
+    def list_complaints(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+    ):
+        with self.db.transaction() as session:
+            repos = self.repository_factory(session)
+
+            result = repos.complaints.list_complaints(
+                limit=limit,
+                offset=offset,
+            )
+
+            complaints = result["complaints"]
+
+            return {
+                "items": [
+                    {
+                        "complaint_id": complaint.complaint_id,
+                        "customer_id": complaint.customer_id,
+                        "account_id": complaint.account_id,
+                        "category": _v(complaint.category),
+                        "status": _v(complaint.status),
+                        "priority": _v(complaint.priority),
+                        "received_at": complaint.received_at,
+                        "assigned_analyst_id": (
+                            complaint.assigned_analyst_id
+                        ),
+                    }
+                    for complaint in complaints
+                ],
+                "total": result["total"],
+                "limit": limit,
+                "offset": offset,
+            }
+
 
     def get_customer(self, customer_id: str):
         with self.db.transaction() as session:
@@ -138,6 +187,11 @@ class ComplaintService:
             complaint.account_id,
         )
 
+        notes = repos.notes.get_for_complaint(
+            complaint.complaint_id
+        )
+        
+
         history_data = [
             {
                 "history_id": item.history_id,
@@ -163,6 +217,20 @@ class ComplaintService:
             for item in requests
         ]
 
+        notes_data = [
+            {
+                "note_id": note.note_id,
+                "note_text": note.note_text,
+                "evidence_references": json.loads(
+                    note.evidence_references
+                ),
+                "created_by": note.created_by,
+                "created_at": note.created_at,
+                "audit_event_id": note.audit_event_id,
+            }
+            for note in notes
+        ]
+
         return {
             "complaint_id": complaint.complaint_id,
             "customer_id": complaint.customer_id,
@@ -176,6 +244,7 @@ class ComplaintService:
             "assigned_analyst_id": complaint.assigned_analyst_id,
             "history": history_data,
             "related_service_requests": request_data,
+            "notes": notes_data,
         }
 
     def get_customer_complaint_history(self, customer_id: str):
@@ -269,6 +338,54 @@ class ComplaintService:
             )
 
             return complaint_id
+
+    def validate_status_change(
+    self,
+    complaint_id: str,
+    target_status: str,
+    role: str,
+) -> dict:
+        with self.db.transaction() as session:
+            repos = self.repository_factory(session)
+
+            complaint = repos.complaints.get_by_id(
+                complaint_id
+            )
+
+            if complaint is None:
+                raise ComplaintNotFound(
+                    f"Complaint {complaint_id} not found."
+                )
+
+            current_status = _v(complaint.status)
+            target_status = _v(target_status)
+            role = _v(role)
+
+            problem = transition_problem(
+                current_status,
+                target_status,
+                role,
+            )
+
+            if problem == "INVALID_TRANSITION":
+                raise InvalidTransition(
+                    f"Cannot change complaint from "
+                    f"{current_status} to {target_status}."
+                )
+
+            if problem == "FORBIDDEN_ROLE":
+                raise ForbiddenRole(
+                    f"{role} cannot perform this status transition."
+                )
+
+            return {
+                "complaint_id": complaint_id,
+                "current_status": current_status,
+                "target_status": target_status,
+                "role": role,
+                "valid": True,
+            }
+
 
     def change_status(
         self,
@@ -407,4 +524,62 @@ class ComplaintService:
                 "closed_by": actor_id,
                 "approval_id": None,
                 "audit_event_id": audit_event_id_for(history_id),
+            }
+
+    def create_case_note(
+        self,
+        complaint_id: str,
+        note_text: str,
+        evidence_references: list[str],
+        actor_id: str,
+    ):
+        with self.db.transaction() as session:
+            repos = self.repository_factory(session)
+
+            complaint = repos.complaints.get_by_id(complaint_id)
+
+            if complaint is None:
+                raise ComplaintNotFound(
+                    f"Complaint {complaint_id} not found."
+                )
+
+            if complaint.status == ComplaintStatus.CLOSED.value:
+                raise InvalidTransition(
+                    "Cannot add notes to a closed complaint."
+                )
+
+            note_id = f"NOTE-{uuid4().hex[:12].upper()}"
+            created_at = datetime.now(timezone.utc)
+
+            audit_id = repos.audit.add(
+                entity_name="case_note",
+                entity_id=note_id,
+                action_type="CASE_NOTE_CREATED",
+                performed_by=actor_id,
+                details=json.dumps({
+                    "complaint_id": complaint_id,
+                    "evidence_references": evidence_references,
+                }),
+            )
+
+            audit_event_id = f"AUD-{audit_id:06d}"
+
+            note = CaseNote(
+                note_id=note_id,
+                complaint_id=complaint_id,
+                note_text=note_text.strip(),
+                evidence_references=json.dumps(
+                    evidence_references
+                ),
+                created_by=actor_id,
+                created_at=created_at,
+                audit_event_id=audit_event_id,
+            )
+
+            repos.notes.add(note)
+
+            return {
+                "note_id": note_id,
+                "complaint_id": complaint_id,
+                "audit_event_id": audit_event_id,
             }

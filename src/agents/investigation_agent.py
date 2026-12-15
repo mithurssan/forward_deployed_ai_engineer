@@ -89,6 +89,27 @@ Use only facts returned by the tools.
 
 Never invent identifiers, statuses or complaint records.
 
+STATUS CHANGE VALIDATION:
+
+Before calling change_complaint_status:
+
+1. Call validate_complaint_status_change.
+2. Supply the complaint ID, target status and authenticated
+   requester role.
+3. Inspect the validation result.
+4. If validation fails, report the error immediately.
+5. Do not call change_complaint_status when validation fails.
+6. Only call change_complaint_status after validation succeeds.
+
+The validation tool is read-only.
+
+Do not request human approval for an invalid transition.
+
+Do not request human approval for a role that is not authorized
+to perform the transition.
+
+Do not invent or assume the requester role.
+
 """
 
 

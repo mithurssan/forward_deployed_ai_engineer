@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from src.app.models.complaint import Complaint
@@ -8,6 +8,32 @@ class ComplaintRepository:
 
     def __init__(self, session: Session):
         self.session = session
+
+    def list_complaints(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+    ):
+        statement = (
+            select(Complaint)
+            .order_by(
+                Complaint.received_at.desc(),
+                Complaint.complaint_id.desc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        )
+
+        complaints = self.session.scalars(statement).all()
+
+        total = self.session.scalar(
+            select(func.count()).select_from(Complaint)
+        )
+
+        return {
+            "complaints": list(complaints),
+            "total": total,
+        }
 
     def get_by_id(self, complaint_id: str):
         return self.session.get(Complaint, complaint_id)
