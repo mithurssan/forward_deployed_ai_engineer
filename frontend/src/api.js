@@ -32,6 +32,7 @@ export async function apiCall(path, actor, options = {}) {
       },
     });
   } catch {
+    // Fetch failed without receiving an HTTP response.
     throw new ApiError(
       0,
       "DEPENDENCY_UNAVAILABLE",
@@ -49,10 +50,25 @@ export async function apiCall(path, actor, options = {}) {
       // The server did not return JSON.
     }
 
+    const errorCode =
+      body.code ||
+      (response.status === 404
+        ? "NOT_FOUND"
+        : [502, 503, 504].includes(response.status)
+          ? "DEPENDENCY_UNAVAILABLE"
+          : "API_ERROR");
+
+    const message =
+      body.message ||
+      body.detail ||
+      (errorCode === "DEPENDENCY_UNAVAILABLE"
+        ? "The portal could not reach the API."
+        : "The request failed.");
+
     throw new ApiError(
       response.status,
-      body.code || "API_ERROR",
-      body.message || body.detail || "The request failed.",
+      errorCode,
+      message,
       body.correlation_id || correlationId
     );
   }
@@ -71,6 +87,13 @@ export function getApprovalRequests(actor) {
 export function getComplaints(actor) {
   return apiCall(
     "/complaints?limit=50&offset=0",
+    actor
+  );
+}
+
+export function getComplaint(actor, complaintId) {
+  return apiCall(
+    `/complaints/${encodeURIComponent(complaintId)}`,
     actor
   );
 }

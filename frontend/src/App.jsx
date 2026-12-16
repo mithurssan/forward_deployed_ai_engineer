@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getApprovalRequests } from "./api";
 import { config } from "./config";
 import WorkQueue from "./pages/WorkQueue";
+import ComplaintDetails from "./pages/ComplaintDetails";
 import "./index.css";
 
 const employees = [
@@ -27,6 +28,7 @@ function App() {
   const [route, setRoute] = useState(
     window.location.hash || "#/queue"
   );
+  const complaintMatch = route.match(/^#\/complaints\/([^/]+)$/);
 
   function handleIdentityChange(event) {
     const employee = employees.find(
@@ -117,11 +119,14 @@ function App() {
               </p>
               <a href="#/queue">Return to Work queue</a>
             </section>
-          )
-        ) : (
-          <section>
-            <WorkQueue actor={actor} />
-          </section>
+          )) : complaintMatch ? (
+            <ComplaintDetails
+              key={`${actor.id}-${complaintMatch[1]}`}
+              actor={actor}
+              complaintId={decodeURIComponent(complaintMatch[1])}
+            />
+          ) : (
+          <WorkQueue actor={actor} />
         )}
       </main>
 
