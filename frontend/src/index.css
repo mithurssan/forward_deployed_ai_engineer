@@ -73,3 +73,41 @@ body {
   outline: 3px solid #2563eb;
   outline-offset: 4px;
 }
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.complaints-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: white;
+  margin-top: 16px;
+}
+
+.complaints-table th,
+.complaints-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.complaints-table th {
+  background-color: #e5eaf0;
+  font-weight: 600;
+}
+
+.complaints-table tr:hover {
+  background-color: #f9fafb;
+}
+
+.complaints-table a {
+  color: #1e40af;
+  font-weight: 600;
+}
+
+.complaints-table a:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}

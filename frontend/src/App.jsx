@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getApprovalRequests } from "./api";
 import { config } from "./config";
+import WorkQueue from "./pages/WorkQueue";
 import "./index.css";
 
 const employees = [
@@ -119,8 +120,7 @@ function App() {
           )
         ) : (
           <section>
-            <h2>Work queue</h2>
-            <p>Complaint records will appear here.</p>
+            <WorkQueue actor={actor} />
           </section>
         )}
       </main>
