@@ -50,13 +50,24 @@ export async function apiCall(path, actor, options = {}) {
       // The server did not return JSON.
     }
 
+    const knownCodes = [
+      "FORBIDDEN_ROLE",
+      "INVALID_TRANSITION",
+      "NOT_FOUND",
+      "SENSITIVE_CONTENT",
+    ];
+
     const errorCode =
       body.code ||
-      (response.status === 404
-        ? "NOT_FOUND"
-        : [502, 503, 504].includes(response.status)
-          ? "DEPENDENCY_UNAVAILABLE"
-          : "API_ERROR");
+      (knownCodes.includes(body.detail)
+        ? body.detail
+        : response.status === 403
+          ? "FORBIDDEN_ROLE"
+          : response.status === 404
+            ? "NOT_FOUND"
+            : [502, 503, 504].includes(response.status)
+              ? "DEPENDENCY_UNAVAILABLE"
+              : "API_ERROR");
 
     const message =
       body.message ||
@@ -95,5 +106,43 @@ export function getComplaint(actor, complaintId) {
   return apiCall(
     `/complaints/${encodeURIComponent(complaintId)}`,
     actor
+  );
+}
+
+export function createCaseNote(actor, complaintId, note) {
+  return apiCall(
+    `/complaints/${encodeURIComponent(complaintId)}/notes`,
+    actor,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(note),
+    }
+  );
+}
+
+export function changeComplaintStatus(
+  actor,
+  complaintId,
+  status,
+  reason
+) {
+  return apiCall(
+    `/complaints/${encodeURIComponent(complaintId)}/status`,
+    actor,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        status,
+        reason,
+        role: actor.role,
+        actor_id: actor.id,
+      }),
+    }
   );
 }

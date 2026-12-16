@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { getComplaint } from "../api";
+import CaseNoteForm from "../components/CaseNoteForm";
+import StatusChangeForm from "../components/StatusChangeForm";
+
 
 function ComplaintDetails({ actor, complaintId }) {
     const [complaint, setComplaint] = useState(null);
@@ -13,9 +16,11 @@ function ComplaintDetails({ actor, complaintId }) {
         let cancelled = false;
 
         async function loadComplaint() {
-            setLoading(true);
+            if (!complaint) {
+                setLoading(true);
+            }
+
             setError(null);
-            setComplaint(null);
 
             try {
                 const result = await getComplaint(actor, complaintId);
@@ -54,13 +59,6 @@ function ComplaintDetails({ actor, complaintId }) {
     }
 
     if (error) {
-
-        console.log("Complaint error:", {
-            status: error.status,
-            code: error.code,
-            message: error.message,
-        });
-
         const isOutage =
             error.code === "DEPENDENCY_UNAVAILABLE";
 
@@ -189,12 +187,38 @@ function ComplaintDetails({ actor, complaintId }) {
             ) : (
                 <p>No status history available.</p>
             )}
+            {!isClosed && (
+                <section>
+                    <h3>Case actions</h3>
 
+                    <div className="case-actions">
+                        <CaseNoteForm
+                            actor={actor}
+                            complaintId={complaintId}
+                            onSaved={refreshComplaint}
+                        />
+
+                        <StatusChangeForm
+                            actor={actor}
+                            complaint={complaint}
+                            onChanged={refreshComplaint}
+                        />
+                    </div>
+                </section>
+            )}
             <p>
                 {isClosed ? "UI-10 · Closed complaint" : "UI-02 · Complaint loaded"}
             </p>
         </section>
     );
+
+    async function refreshComplaint() {
+        const updated = await getComplaint(actor, complaintId);
+        setComplaint(updated);
+        return updated;
+    }
 }
+
+
 
 export default ComplaintDetails;
