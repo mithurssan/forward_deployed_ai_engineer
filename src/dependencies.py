@@ -44,7 +44,7 @@ def get_chat_model() -> ChatGoogleGenerativeAI:
         )
 
     chat_model = ChatGoogleGenerativeAI(
-        model="gemini-3.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         google_api_key=api_key,
         rate_limiter=chat_rate_limiter,
         max_retries=3,

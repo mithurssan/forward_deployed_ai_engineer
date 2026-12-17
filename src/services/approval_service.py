@@ -526,3 +526,70 @@ class ApprovalService:
                 "proposed_action": request.proposed_action,
                 "evidence": json.loads(request.evidence or "{}"),
             }
+
+    def create_recommendation_review(
+        self,
+        thread_id: str,
+        recommendation: dict,
+        automated_review: dict,
+        actor_id: str,
+        actor_role: str,
+    ):
+        if actor_role not in {"Analyst", "Supervisor"}:
+            raise ValueError("FORBIDDEN_ROLE")
+
+        if automated_review.get("decision") != "pass":
+            raise ValueError("AUTOMATED_REVIEW_NOT_PASSED")
+
+        if not recommendation.get("human_review_required"):
+            raise ValueError("HUMAN_REVIEW_NOT_REQUIRED")
+
+        complaint_id = recommendation.get("complaint_id")
+
+        if not complaint_id:
+            raise ValueError("MISSING_COMPLAINT_ID")
+
+        with self.db.transaction() as session:
+            requests_repo = ReviewRequestRepository(session)
+
+            existing = requests_repo.get_pending_for_complaint(
+                complaint_id
+            )
+
+            if existing is not None:
+                raise ValueError("PENDING_APPROVAL_EXISTS")
+
+            review_request_id = (
+                f"APR-{uuid4().hex[:12].upper()}"
+            )
+
+            review_request = ReviewRequest(
+                review_request_id=review_request_id,
+                complaint_id=complaint_id,
+                recommendation_id=None,
+                reviewer_id=None,
+                requested_at=datetime.now(timezone.utc),
+                status="PENDING",
+                execution_status="NOT_STARTED",
+                thread_id=str(thread_id),
+                proposed_action="recommendation_review",
+                amount_cad=None,
+                approval_level="SUPERVISOR",
+                required_approvals=1,
+                evidence=json.dumps({
+                    "recommendation": recommendation,
+                    "automated_review": automated_review,
+                    "requested_by": actor_id,
+                    "requested_role": actor_role,
+                }),
+            )
+
+            requests_repo.add(review_request)
+
+            return {
+                "review_request_id": review_request_id,
+                "complaint_id": complaint_id,
+                "status": "PENDING",
+                "approval_level": "SUPERVISOR",
+                "required_approvals": 1,
+            }

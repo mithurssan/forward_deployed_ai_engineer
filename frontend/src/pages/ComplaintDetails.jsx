@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getComplaint } from "../api";
 import CaseNoteForm from "../components/CaseNoteForm";
 import StatusChangeForm from "../components/StatusChangeForm";
+import InvestigationPanel from "../components/InvestigationPanel";
 
 
 function ComplaintDetails({ actor, complaintId }) {
@@ -186,6 +187,12 @@ function ComplaintDetails({ actor, complaintId }) {
                 </table>
             ) : (
                 <p>No status history available.</p>
+            )}
+            {!isClosed && (
+                <InvestigationPanel
+                    actor={actor}
+                    complaintId={complaintId}
+                />
             )}
             {!isClosed && (
                 <section>

@@ -146,3 +146,15 @@ export function changeComplaintStatus(
     }
   );
 }
+
+export function runInvestigation(actor, complaintId) {
+  return apiCall("/investigations/agent", actor, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      message: `Investigate complaint ${complaintId} and recommend the appropriate next action.`,
+    }),
+  });
+}

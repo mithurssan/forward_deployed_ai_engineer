@@ -4,10 +4,18 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Header
+
 from src.domain.errors import (
     InvalidTransition,
     ForbiddenRole,
     ComplaintNotFound,
+)
+from src.agents.recommendation_review_policy import (
+    requires_human_review,
+)
+
+from src.agents.investigation_agent_runtime import (
+    get_initialized_recommendation_review_graph,
 )
 from src.data.database_manager import DatabaseManager
 from src.services.approval_service import ApprovalService
@@ -47,6 +55,7 @@ class InvestigationAgentResponse(BaseModel):
     data: Any | None = None
     interrupts: list[Any] | None = None
     approval_request: dict[str, Any] | None = None
+    
 
 
 class HumanReviewRequest(BaseModel):
@@ -148,6 +157,8 @@ def normalize_result_prefix(
 async def build_completed_investigation_response(
     final_message: str,
     thread_id: UUID,
+    actor_id: str,
+    actor_role: str,
 ) -> InvestigationAgentResponse:
     normalized_message = normalize_result_prefix(
         final_message
@@ -194,22 +205,73 @@ async def build_completed_investigation_response(
         "Automated reviewer completed with decision: %s",
         review_result.decision,
     )
+    
+    # Determine whether Supervisor review is required.
+    if requires_human_review(
+        recommendation,
+        review_result,
+    ):
+        review_graph = (
+            get_initialized_recommendation_review_graph()
+        )
 
-    return InvestigationAgentResponse(
-        thread_id=thread_id,
-        message=normalized_message,
-        workflow_status="completed",
-        data={
-            "recommendation": (
-                recommendation.model_dump()
+        config = {
+            "configurable": {
+                "thread_id": str(thread_id),
+            }
+        }
+
+        review_state = {
+            "recommendation": recommendation.model_dump(
+                mode="json"
             ),
-            "automated_review": (
-                review_result.model_dump()
+            "automated_review": review_result.model_dump(
+                mode="json"
             ),
-        },
-        interrupts=None,
+            "human_decision": None,
+        }
+
+        result = await review_graph.ainvoke(
+            review_state,
+            config=config,
+        )
+
+        interrupts = result.get("__interrupt__", [])
+
+        if not interrupts:
+            raise RuntimeError(
+                "Recommendation review did not interrupt."
+            )
+        
+        approval_service = ApprovalService(
+        DatabaseManager()
     )
 
+        approval_request = (
+            approval_service.create_recommendation_review(
+                thread_id=str(thread_id),
+                recommendation=review_state["recommendation"],
+                automated_review=review_state["automated_review"],
+                actor_id=actor_id,
+                actor_role=actor_role,
+            )
+        )
+
+
+        return InvestigationAgentResponse(
+            thread_id=thread_id,
+            message=(
+                "The investigation recommendation "
+                "is awaiting Supervisor review."
+            ),
+            workflow_status="awaiting_human_review",
+            data=review_state,
+            interrupts=[
+                item.value
+                for item in interrupts
+            ],
+            approval_request=approval_request,
+        )
 
 @router.post(
     "/investigations/agent",
@@ -316,6 +378,8 @@ async def ask_investigation_agent(
         return await build_completed_investigation_response(
             final_message=final_message,
             thread_id=thread_id,
+            actor_id=x_actor_id,
+            actor_role=x_actor_role,
         )
 
     except ValueError as error:
