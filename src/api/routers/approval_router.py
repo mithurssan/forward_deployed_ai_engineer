@@ -4,7 +4,9 @@ from src.api.schemas import ApprovalDecisionRequest
 from src.data.database_manager import DatabaseManager
 from src.services.approval_service import ApprovalService
 from src.services.approval_execution_service import ApprovalExecutionService
-
+from src.services.recommendation_review_execution_service import (
+    RecommendationReviewExecutionService,
+)
 
 router = APIRouter()
 
@@ -98,11 +100,24 @@ async def submit_approval_decision(
 
         if result["ready_to_resume"]:
 
-            execution_service = ApprovalExecutionService()
+            if result["proposed_action"] == "recommendation_review":
 
-            execution_result = await execution_service.execute_approval(
-                review_request_id
-            )
+                execution_service = RecommendationReviewExecutionService()
+
+                execution_result = await execution_service.execute_review(
+                    review_request_id
+                )
+
+            elif result["proposed_action"] == "change_complaint_status":
+
+                execution_service = ApprovalExecutionService()
+
+                execution_result = await execution_service.execute_approval(
+                    review_request_id
+                )
+
+            else:
+                raise ValueError("UNSUPPORTED_ACTION")
 
             result["execution"] = execution_result
 

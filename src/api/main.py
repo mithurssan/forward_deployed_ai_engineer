@@ -1,5 +1,11 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from contextlib import AsyncExitStack
+
+from src.agents.checkpointer import (
+    create_persistent_checkpointer,
+)
+
 
 from src.api.routers.health import router as health_router
 from src.api.routers.customers import router as customers_router
@@ -52,13 +58,50 @@ db = DatabaseManager()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
     Base.metadata.create_all(bind=db.engine)
 
-    await initialize_complaint_agent()
-    await initialize_policy_agent()
-    await initialize_investigation_agent()
+    async with AsyncExitStack() as stack:
 
-    yield
+        investigation_checkpointer = await stack.enter_async_context(
+            create_persistent_checkpointer(
+                "investigation_checkpoints.sqlite"
+            )
+        )
+
+        approval_checkpointer = await stack.enter_async_context(
+            create_persistent_checkpointer(
+                "approval_checkpoints.sqlite"
+            )
+        )
+
+        await investigation_checkpointer.setup()
+        await approval_checkpointer.setup()
+
+        await initialize_complaint_agent()
+        await initialize_policy_agent()
+
+        await initialize_investigation_agent(
+            investigation_checkpointer=investigation_checkpointer,
+            approval_checkpointer=approval_checkpointer,
+        )
+
+        from src.agents.investigation_agent_runtime import (
+            get_initialized_recommendation_review_graph,
+        )
+
+        graph = get_initialized_recommendation_review_graph()
+
+        snapshot = await graph.aget_state({
+            "configurable": {
+                "thread_id": "YOUR_SAVED_THREAD_ID"
+            }
+        })
+
+        print("Checkpoint exists:", bool(snapshot.values))
+        print("Interrupted:", bool(snapshot.interrupts))
+
+        yield
 
 app = FastAPI(
     title="Complaints API",

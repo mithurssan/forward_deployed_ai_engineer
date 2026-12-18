@@ -377,6 +377,7 @@ class ApprovalService:
                     "APPROVED",
                     "REJECTED",
                 },
+                "proposed_action": request.proposed_action,
             }
 
     def claim_execution(self, review_request_id: str):

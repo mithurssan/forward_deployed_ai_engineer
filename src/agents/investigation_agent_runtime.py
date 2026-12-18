@@ -1,15 +1,12 @@
 from typing import Any
 
-from src.agents.checkpointer import (
-    investigation_checkpointer,
-)
+
 from src.agents.investigation_agent import (
     build_investigation_agent,
 )
 from src.agents.investigation_formatter import (
     InvestigationFormatter,
 )
-from src.agents.checkpointer import approval_checkpointer
 
 from src.agents.recommendation_review_graph import (
     build_recommendation_review_graph,
@@ -24,7 +21,10 @@ reviewer_agent: ReviewerAgent | None = None
 recommendation_review_graph: Any | None = None
 
 
-async def initialize_investigation_agent() -> None:
+async def initialize_investigation_agent(
+    investigation_checkpointer,
+    approval_checkpointer,
+) -> None:
     global investigation_agent
     global investigation_formatter
     global reviewer_agent

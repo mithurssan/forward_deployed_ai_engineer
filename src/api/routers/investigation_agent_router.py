@@ -272,6 +272,21 @@ async def build_completed_investigation_response(
             ],
             approval_request=approval_request,
         )
+    return InvestigationAgentResponse(
+        thread_id=thread_id,
+        message=normalized_message,
+        workflow_status="completed",
+        data={
+            "recommendation": recommendation.model_dump(
+                mode="json"
+            ),
+            "automated_review": review_result.model_dump(
+                mode="json"
+            ),
+        },
+        interrupts=None,
+        approval_request=None,
+    )
 
 @router.post(
     "/investigations/agent",
