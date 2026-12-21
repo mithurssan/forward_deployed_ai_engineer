@@ -3,6 +3,8 @@ import { getApprovalRequests } from "./api";
 import { config } from "./config";
 import WorkQueue from "./pages/WorkQueue";
 import ComplaintDetails from "./pages/ComplaintDetails";
+import ApprovalQueue from "./pages/ApprovalQueue";
+import ApprovalDetails from "./pages/ApprovalDetails";
 import "./index.css";
 
 const employees = [
@@ -29,6 +31,7 @@ function App() {
     window.location.hash || "#/queue"
   );
   const complaintMatch = route.match(/^#\/complaints\/([^/]+)$/);
+  const approvalMatch = route.match(/^#\/approvals\/([^/]+)$/);
 
   function handleIdentityChange(event) {
     const employee = employees.find(
@@ -102,15 +105,15 @@ function App() {
             <p>Select an employee identity to access the portal.</p>
             <p>No API calls have been made.</p>
           </section>
+        ) : approvalMatch ? (
+          <ApprovalDetails
+            key={`${actor.id}-${approvalMatch[1]}`}
+            actor={actor}
+            reviewRequestId={decodeURIComponent(approvalMatch[1])}
+          />
         ) : route === "#/approvals" ? (
           actor.role === "Supervisor" ? (
-            <section>
-              <h2>Approval queue</h2>
-              <button type="button" onClick={testApprovalAccess}>
-                Test API access
-              </button>
-              <p>Supervisor approval requests will appear here.</p>
-            </section>
+            <ApprovalQueue actor={actor} />
           ) : (
             <section role="alert">
               <h2>Access denied</h2>

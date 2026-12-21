@@ -91,9 +91,6 @@ export async function apiCall(path, actor, options = {}) {
   return response.json();
 }
 
-export function getApprovalRequests(actor) {
-  return apiCall("/approval-requests", actor);
-}
 
 export function getComplaints(actor) {
   return apiCall(
@@ -157,4 +154,39 @@ export function runInvestigation(actor, complaintId) {
       message: `Investigate complaint ${complaintId} and recommend the appropriate next action.`,
     }),
   });
+}
+
+export function getApprovalRequests(actor) {
+  return apiCall("/approval-requests", actor);
+}
+
+export function getApprovalRequest(actor, reviewRequestId) {
+  return apiCall(
+    `/approval-requests/${encodeURIComponent(reviewRequestId)}`,
+    actor
+  );
+}
+
+export function submitApprovalDecision(
+  actor,
+  reviewRequestId,
+  decision,
+  reason,
+  confirmed
+) {
+  return apiCall(
+    `/approval-requests/${encodeURIComponent(reviewRequestId)}/decisions`,
+    actor,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        decision,
+        reason,
+        confirmed,
+      }),
+    }
+  );
 }
