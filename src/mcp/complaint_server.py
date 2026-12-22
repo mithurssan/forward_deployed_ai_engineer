@@ -95,6 +95,54 @@ def get_accounts(
         return failure(exc)
 
 @mcp.tool()
+def get_account_fees(
+    account_id: str,
+) -> dict[str, Any]:
+    """
+    Retrieve recorded fees charged to a specific account.
+
+    Use during fee-dispute investigations to verify:
+    - Fee amounts and types.
+    - Charge dates.
+    - Whether a fee is marked as reversed.
+
+    This tool is read-only.
+    It does not determine whether a fee was charged correctly.
+    """
+    service = get_complaint_service()
+
+    try:
+        result = service.get_account_fees(account_id)
+        return success(result)
+
+    except COMPLAINT_ERRORS as exc:
+        return failure(exc)
+
+@mcp.tool()
+def get_account_transactions(
+    account_id: str,
+) -> dict[str, Any]:
+    """
+    Retrieve recorded transactions for a specific account.
+
+    Use during investigations requiring transaction evidence,
+    including fee disputes.
+
+    Returns transaction amounts, dates, descriptions
+    and available balance information.
+
+    This tool is read-only.
+    """
+    service = get_complaint_service()
+
+    try:
+        result = service.get_account_transactions(account_id)
+        return success(result)
+
+    except COMPLAINT_ERRORS as exc:
+        return failure(exc)
+
+@mcp.tool()
 def get_complaint(
     complaint_id: str,
 ) -> dict[str, Any]:

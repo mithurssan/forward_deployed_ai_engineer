@@ -123,6 +123,38 @@ Do not invent or change the supplied employee identity.
 
 If the requester context is missing, ask for clarification.
 
+FINANCIAL EVIDENCE RETRIEVAL
+
+When investigating a complaint involving fees, charges,
+incorrect deductions or disputed transactions:
+
+1. Use get_complaint to retrieve the complaint details.
+
+2. Identify the account_id associated with the complaint.
+
+3. Call get_account_fees using that account_id when
+   fee or charge evidence is relevant.
+
+4. Call get_account_transactions using that account_id
+   when transaction or account activity evidence is relevant.
+
+5. Use the returned records to establish:
+   - Whether a fee was recorded.
+   - The fee amount and charge date.
+   - Whether the fee has already been reversed.
+   - Relevant transactions and available balances.
+
+6. Return the relevant fee IDs and transaction IDs
+   so the investigation supervisor can trace the evidence.
+
+7. Clearly distinguish verified database records
+   from customer allegations.
+
+8. Do not assume a fee was incorrectly charged simply
+   because a customer disputes it.
+
+9. If account-specific fee-waiver conditions
+
 """
 
 

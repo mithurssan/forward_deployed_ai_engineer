@@ -201,6 +201,19 @@ async def build_completed_investigation_response(
         recommendation=recommendation,
     )
 
+    print(
+    "AUTOMATED REVIEW DECISION:",
+    review_result.decision
+)
+
+    print(
+        "HITL REQUIRED:",
+        requires_human_review(
+            recommendation,
+            review_result,
+        )
+    )
+
     logger.info(
         "Automated reviewer completed with decision: %s",
         review_result.decision,

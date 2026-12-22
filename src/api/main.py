@@ -15,6 +15,8 @@ from src.api.routers.policy_agent_router import router as policy_agent_router
 from src.api.routers.investigation_agent_router import router as investigation_agent_router
 from src.api.routers.approval_router import router as approval_router
 
+
+
 from src.api.error_handlers import (
     domain_error_handler,
     unexpected_error_handler,
@@ -36,6 +38,8 @@ from src.app.models.employee import Employee
 from src.app.models.audit_log import AuditLog
 from src.app.models.review_request import ReviewRequest
 from src.app.models.review_decision import ReviewDecision
+from src.app.models.fee import Fee
+from src.app.models.transaction import Transaction
 
 from src.data.database_manager import DatabaseManager
 from src.app.models.base import Base

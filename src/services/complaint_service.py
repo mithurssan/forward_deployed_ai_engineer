@@ -17,6 +17,8 @@ from src.data.complaint_repository import ComplaintRepository
 from src.data.customer_repository import CustomerRepository
 from src.data.history_repository import HistoryRepository
 from src.data.service_request_repository import ServiceRequestRepository
+from src.data.fee_repository import FeeRepository
+from src.data.transaction_repository import TransactionRepository
 from src.domain.errors import (
     AccountNotFound,
     ApprovalRequired,
@@ -44,6 +46,8 @@ class Repositories:
     requests: object
     notes: object
     audit: object
+    fees: object
+    transactions: object
 
 
 def make_repositories(session):
@@ -55,6 +59,8 @@ def make_repositories(session):
         ServiceRequestRepository(session),
         CaseNoteRepository(session),
         AuditLogRepository(session),
+        FeeRepository(session),
+        TransactionRepository(session),
     )
 
 
@@ -158,6 +164,75 @@ class ComplaintService:
                         "opened_date": account.opened_date,
                     }
                     for account in accounts
+                ],
+            }
+
+    def get_account_fees(self, account_id: str):
+        with self.db.transaction() as session:
+            repos = self.repository_factory(session)
+
+            account = repos.accounts.get_by_id(account_id)
+
+            if account is None:
+                raise AccountNotFound(
+                    f"Account {account_id} not found."
+                )
+
+            fees = repos.fees.get_for_account(account_id)
+
+            return {
+                "account_id": account_id,
+                "fees": [
+                    {
+                        "fee_id": fee.fee_id,
+                        "account_id": fee.account_id,
+                        "transaction_id": fee.transaction_id,
+                        "fee_type": fee.fee_type,
+                        "amount": str(fee.amount),
+                        "charged_at": fee.charged_at,
+                        "reversed_flag": fee.reversed_flag,
+                    }
+                    for fee in fees
+                ],
+            }
+            
+    def get_account_transactions(self, account_id: str):
+        with self.db.transaction() as session:
+            repos = self.repository_factory(session)
+
+            account = repos.accounts.get_by_id(account_id)
+
+            if account is None:
+                raise AccountNotFound(
+                    f"Account {account_id} not found."
+                )
+
+            transactions = repos.transactions.get_for_account(
+                account_id
+            )
+
+            return {
+                "account_id": account_id,
+                "transactions": [
+                    {
+                        "transaction_id": transaction.transaction_id,
+                        "account_id": transaction.account_id,
+                        "transaction_type": transaction.transaction_type,
+                        "amount": str(transaction.amount),
+                        "processed_at": transaction.processed_at,
+                        "balance_before": (
+                            str(transaction.balance_before)
+                            if transaction.balance_before is not None
+                            else None
+                        ),
+                        "balance_after": (
+                            str(transaction.balance_after)
+                            if transaction.balance_after is not None
+                            else None
+                        ),
+                        "description": transaction.description,
+                    }
+                    for transaction in transactions
                 ],
             }
 
