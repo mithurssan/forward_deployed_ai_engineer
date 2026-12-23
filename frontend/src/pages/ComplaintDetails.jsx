@@ -3,6 +3,7 @@ import { getComplaint } from "../api";
 import CaseNoteForm from "../components/CaseNoteForm";
 import StatusChangeForm from "../components/StatusChangeForm";
 import InvestigationPanel from "../components/InvestigationPanel";
+import AuditTimeline from "../components/AuditTimeline";
 
 
 function ComplaintDetails({ actor, complaintId }) {
@@ -194,6 +195,10 @@ function ComplaintDetails({ actor, complaintId }) {
                     complaintId={complaintId}
                 />
             )}
+            <AuditTimeline
+                actor={actor}
+                complaintId={complaintId}
+            />
             {!isClosed && (
                 <section>
                     <h3>Case actions</h3>

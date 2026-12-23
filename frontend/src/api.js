@@ -190,3 +190,10 @@ export function submitApprovalDecision(
     }
   );
 }
+
+export function getComplaintTimeline(actor, complaintId) {
+  return apiCall(
+    `/complaints/${encodeURIComponent(complaintId)}/timeline`,
+    actor
+  );
+}

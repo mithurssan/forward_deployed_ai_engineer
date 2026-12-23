@@ -7,6 +7,14 @@ from src.services.approval_execution_service import ApprovalExecutionService
 from src.services.recommendation_review_execution_service import (
     RecommendationReviewExecutionService,
 )
+from sqlalchemy import select
+from fastapi.encoders import jsonable_encoder
+
+from src.app.models.review_request import ReviewRequest
+from src.app.models.review_decision import ReviewDecision
+from src.app.models.audit_log import AuditLog
+
+from src.services.complaint_service import ComplaintService
 
 router = APIRouter()
 
@@ -153,3 +161,125 @@ async def submit_approval_decision(
             status_code=status_code,
             detail=code,
         ) from error
+
+@router.get("/complaints/{complaint_id}/timeline")
+def get_complaint_timeline(
+    complaint_id: str,
+    x_actor_id: str = Header(...),
+    x_actor_role: str = Header(...),
+    x_actor_type: str = Header(...),
+):
+    if (
+        not x_actor_id.strip()
+        or x_actor_type != "human"
+        or x_actor_role not in {"Analyst", "Supervisor"}
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="FORBIDDEN_ROLE",
+        )
+
+    complaint_service = ComplaintService(
+        approval_service.db
+    )
+
+    complaint = complaint_service.get_complaint(
+        complaint_id
+    )
+
+    events = []
+
+    # Complaint status history
+    for item in complaint.get("history", []):
+        events.append({
+            "event_type": "STATUS_CHANGE",
+            "occurred_at": item["changed_at"],
+            "performed_by": item["changed_by"],
+            "description": (
+                f"{item['old_status'] or '(new complaint)'} "
+                f"→ {item['new_status']}"
+            ),
+            "source_id": (
+                f"HISTORY-{item['history_id']}"
+            ),
+            "details": item.get("comments"),
+        })
+
+    # Only Supervisors see approval events.
+    if x_actor_role == "Supervisor":
+
+        with approval_service.db.transaction() as session:
+
+            requests = session.scalars(
+                select(ReviewRequest)
+                .where(
+                    ReviewRequest.complaint_id == complaint_id
+                )
+            ).all()
+
+            for request in requests:
+
+                events.append({
+                    "event_type": "APPROVAL_REQUEST",
+                    "occurred_at": request.requested_at,
+                    "performed_by": (
+                        None
+                    ),
+                    "description": (
+                        f"Approval requested: "
+                        f"{request.proposed_action}"
+                    ),
+                    "source_id": request.review_request_id,
+                    "details": (
+                        f"Level: {request.approval_level}, "
+                        f"Required approvals: "
+                        f"{request.required_approvals}"
+                    ),
+                })
+
+                decisions = session.scalars(
+                    select(ReviewDecision)
+                    .where(
+                        ReviewDecision.review_request_id
+                        == request.review_request_id
+                    )
+                ).all()
+
+                for decision in decisions:
+
+                    audit = (
+                        session.get(
+                            AuditLog,
+                            decision.audit_id
+                        )
+                        if decision.audit_id is not None
+                        else None
+                    )
+
+                    events.append({
+                        "event_type": "APPROVAL_DECISION",
+                        "occurred_at": (
+                            audit.event_timestamp
+                            if audit is not None
+                            else decision.decision_date
+                        ),
+                        "performed_by": decision.performed_by,
+                        "description": (
+                            f"Recommendation {decision.decision}"
+                        ),
+                        "source_id": (
+                            f"AUD-{decision.audit_id:06d}"
+                            if decision.audit_id is not None
+                            else decision.decision_id
+                        ),
+                        "details": decision.decision_reason,
+                    })
+
+    events.sort(
+        key=lambda item: str(item["occurred_at"] or "")
+    )
+
+    return jsonable_encoder({
+        "complaint_id": complaint_id,
+        "items": events,
+    })
